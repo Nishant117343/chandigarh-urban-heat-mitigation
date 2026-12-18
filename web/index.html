@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chandigarh Urban Heat Mitigation</title>
+    <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --panel: #ffffff;
+            --card: #f8fafc;
+            --border: #cbd5e1;
+            --sub-border: #e2e8f0;
+            --seg-bg: #e2e8f0;
+            --hover-bg: #eff6ff;
+            --overlay-bg: rgba(255, 255, 255, 0.96);
+            --text: #0f172a;
+            --muted: #475569;
+            --hot: #dc2626;
+            --cool: #0284c7;
+            --green: #16a34a;
+            --accent: #2563eb;
+        }
+
+        body.dark {
+            --bg: #0f172a;
+            --panel: #111827;
+            --card: #1e293b;
+            --border: #334155;
+            --sub-border: #1f2937;
+            --seg-bg: #1e293b;
+            --hover-bg: #172554;
+            --overlay-bg: rgba(17, 24, 39, 0.94);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --hot: #ef4444;
+            --cool: #38bdf8;
+            --green: #22c55e;
+            --accent: #2563eb;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+            border-radius: 0 !important;
+        }
+
+        body {
+            display: flex;
+            height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        #side {
+            width: 380px;
+            min-width: 340px;
+            height: 100vh;
+            background: var(--panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .hdr {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--panel);
+        }
+
+        .hdr h1 {
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            color: var(--text);
+        }
+
+        .hdr p {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 3px;
+        }
+
+        .theme-btn {
+            border: 1px solid var(--border);
+            background: var(--card);
+            color: var(--text);
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .theme-btn:hover {
+            border-color: var(--accent);
+        }
+
+        .ctrl {
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            display: grid;
+            gap: 8px;
+            font-size: 12px;
+            background: var(--card);
+        }
+
+        .row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .seg {
+            display: flex;
+            background: var(--seg-bg);
+            padding: 2px;
+            border: 1px solid var(--border);
+        }
+
+        .seg button {
+            flex: 1;
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            padding: 5px 8px;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .seg button.on {
+            background: var(--accent);
+            color: #ffffff;
+        }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            background: var(--panel);
+        }
+
+        .tabs button {
+            flex: 1;
+            padding: 10px;
+            background: transparent;
+            border: 0;
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tabs button.on {
+            color: var(--text);
+            border-bottom-color: var(--accent);
+        }
+
+        .body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: var(--bg);
+        }
+
+        .pane {
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .pane.on {
+            display: flex;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            padding: 12px;
+        }
+
+        .card h2 {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--muted);
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        .kpis {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .kpi {
+            background: var(--card);
+            padding: 8px 10px;
+            border: 1px solid var(--sub-border);
+        }
+
+        .kpi .lbl {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .kpi .val {
+            font-size: 17px;
+            font-weight: 700;
+            margin-top: 2px;
+            color: var(--text);
+        }
+
+        .shap-row {
+            display: grid;
+            grid-template-columns: 112px 1fr 48px;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            margin-bottom: 6px;
+        }
+
+        .bar-bg {
+            height: 8px;
+            background: var(--seg-bg);
+            overflow: hidden;
+        }
+
+        .bar-fg {
+            height: 100%;
+        }
+
+        .sld {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 10px;
+            font-size: 12px;
+        }
+
+        .sld input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .sim-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--card);
+            border: 1px solid var(--border);
+            padding: 10px 12px;
+            margin-top: 4px;
+        }
+
+        .delta {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--green);
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .chip {
+            font-size: 11px;
+            padding: 3px 8px;
+            font-weight: 600;
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+
+        .plan-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 310px;
+            overflow-y: auto;
+        }
+
+        .plan-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            background: var(--card);
+            border: 1px solid var(--sub-border);
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .plan-item:hover {
+            border-color: var(--accent);
+            background: var(--hover-bg);
+        }
+
+        .dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            margin-right: 6px;
+        }
+
+        #map-wrap {
+            flex: 1;
+            position: relative;
+            background: var(--bg);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 18px;
+            left: 18px;
+            background: var(--overlay-bg);
+            border: 1px solid var(--border);
+            padding: 10px 12px;
+            font-size: 11px;
+            color: var(--text);
+            pointer-events: none;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+        }
+
+        .grad {
+            width: 165px;
+            height: 10px;
+            margin: 5px 0;
+            background: linear-gradient(90deg, #2563eb, #22c55e, #facc15, #f97316, #dc2626);
+        }
+
+        .leg-strat {
+            display: flex;
+            gap: 10px;
+            margin-top: 6px;
+        }
+
+        #tip {
+            position: absolute;
+            pointer-events: none;
+            background: var(--overlay-bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 6px 9px;
+            font-size: 11px;
+            display: none;
+            z-index: 10;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+        }
+
+        #status {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            background: var(--overlay-bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+        }
+
+        label.chk {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            color: var(--text);
+        }
+
+        .maplibregl-ctrl-group {
+            border: 1px solid var(--border) !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+        }
+    </style>
+</head>
+
+<body>
+    <aside id="side">
+        <div class="hdr">
+            <div class="row">
+                <h1>Chandigarh Heat Mitigation</h1>
+                <button id="t-theme" class="theme-btn">Dark</button>
+            </div>
+            <p>100 m Physics-Constrained XGBoost + SHAP + MCKP</p>
+        </div>
+
+        <div class="ctrl">
+            <div class="seg">
+                <button id="b-osm" class="on">Street Map</button>
+                <button id="b-sat">Satellite</button>
+            </div>
+            <div class="seg">
+                <button id="m-lst" class="on">Temp Heatmap</button>
+                <button id="m-risk">Heat Risk</button>
+                <button id="m-off">Map Only</button>
+            </div>
+            <div class="row" id="op-row">
+                <span style="color:var(--muted)">Heatmap Opacity</span>
+                <div class="row" style="gap:6px">
+                    <input type="range" id="s-op" min="0.10" max="0.80" step="0.05" value="0.45"
+                        style="width:130px;accent-color:#2563eb" />
+                    <span id="v-op" style="width:30px;text-align:right;font-weight:600">45%</span>
+                </div>
+            </div>
+            <div class="row">
+                <label class="chk"><input type="checkbox" id="f-pop" /> Populated only (≥10)</label>
+                <label class="chk"><input type="checkbox" id="f-plan" checked /> Optimal Plan</label>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button id="t-insp" class="on">Cell Inspector</button>
+            <button id="t-opt">Budget Optimizer</button>
+        </div>
+
+        <div class="body">
+            <div id="p-insp" class="pane on">
+                <div class="card">
+                    <h2 id="c-title">Selected Block</h2>
+                    <div class="kpis">
+                        <div class="kpi">
+                            <div class="lbl">Predicted LST</div>
+                            <div class="val" id="k-pred">--</div>
+                        </div>
+                        <div class="kpi">
+                            <div class="lbl">Actual LST</div>
+                            <div class="val" id="k-act">--</div>
+                        </div>
+                        <div class="kpi">
+                            <div class="lbl">Population</div>
+                            <div class="val" id="k-pop">--</div>
+                        </div>
+                        <div class="kpi">
+                            <div class="lbl">Risk Score</div>
+                            <div class="val" id="k-risk">--</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>SHAP Heat Drivers (°C vs City Avg)</h2>
+                    <div id="shap-box" style="font-size:12px;color:var(--muted)">Click anywhere in Chandigarh to inspect
+                        that 100 m block.</div>
+                </div>
+
+                <div class="card">
+                    <h2>What-If Cooling Simulator</h2>
+                    <div class="seg" style="margin-bottom:10px">
+                        <button id="z-100" class="on">100 m Block</button>
+                        <button id="z-300">300 m Zone</button>
+                    </div>
+                    <div class="sld">
+                        <div class="row"><span>Add Tree Canopy (ΔNDVI)</span><strong id="v-ndvi">+0.20</strong></div>
+                        <input type="range" id="s-ndvi" min="0" max="0.40" step="0.02" value="0.20" />
+                    </div>
+                    <div class="sld">
+                        <div class="row"><span>Reduce Concrete (ΔNDBI)</span><strong id="v-ndbi">-0.10</strong></div>
+                        <input type="range" id="s-ndbi" min="-0.30" max="0" step="0.02" value="-0.10" />
+                    </div>
+                    <div class="sld">
+                        <div class="row"><span>Cool Roof Coating (ΔAlbedo)</span><strong id="v-alb">+0.00</strong></div>
+                        <input type="range" id="s-alb" min="0" max="0.30" step="0.02" value="0.00" />
+                    </div>
+                    <div class="sim-box">
+                        <div>
+                            <div style="font-size:11px;color:var(--muted)">Simulated Surface Temp</div>
+                            <div style="font-size:14px;font-weight:700;margin-top:2px" id="sim-out">-- → --</div>
+                        </div>
+                        <div class="delta" id="sim-del">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="p-opt" class="pane">
+                <div class="card">
+                    <h2>Municipal Budget Allocation</h2>
+                    <div class="sld">
+                        <div class="row"><span>Budget</span><strong id="v-bud">₹500 Lakh (₹5.0 Cr)</strong></div>
+                        <input type="range" id="s-bud" min="50" max="1500" step="25" value="500" />
+                    </div>
+                    <div class="kpis">
+                        <div class="kpi">
+                            <div class="lbl">Spent</div>
+                            <div class="val" id="o-spent">--</div>
+                        </div>
+                        <div class="kpi">
+                            <div class="lbl">Hotspots Treated</div>
+                            <div class="val" id="o-cells">--</div>
+                        </div>
+                        <div class="kpi">
+                            <div class="lbl">Residents Cooled</div>
+                            <div class="val" id="o-pop">--</div>
+                        </div>
+                        <div class="kpi">
+                            <div class="lbl">Mean Joint Drop</div>
+                            <div class="val" style="color:var(--green)" id="o-drop">--</div>
+                        </div>
+                    </div>
+                    <div class="chips" id="o-chips"></div>
+                </div>
+
+                <div class="card">
+                    <h2>Top Priority Interventions (Click to Inspect)</h2>
+                    <div class="plan-list" id="plan-list"></div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main id="map-wrap">
+        <div id="map"></div>
+        <div id="status">Loading Chandigarh grid...</div>
+        <div id="tip"></div>
+        <div class="legend">
+            <div id="leg-heat" style="margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)">
+                <div id="leg-title" style="font-weight:600">Summer Surface Temperature (°C)</div>
+                <div class="grad" id="leg-grad"></div>
+                <div class="row" id="leg-ticks"><span>32°C</span><span>40°C</span><span>48°C</span></div>
+            </div>
+            <div style="font-weight:600;margin-bottom:4px">Optimal Plan Overlay</div>
+            <div class="leg-strat">
+                <span><span class="dot" style="background:#16a34a"></span>Green</span>
+                <span><span class="dot" style="background:#0284c7"></span>Hybrid Lt</span>
+                <span><span class="dot" style="background:#9333ea"></span>Hybrid Full</span>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const dlat = 0.00046, dlon = 0.00053;
+        const scol = { urban_green: "#16a34a", hybrid_light: "#0284c7", hybrid_full: "#9333ea", cool_roof: "#ca8a04" };
+        let sel = null, zone = "100m", mode = "lst", dark = false, simTimer = null, optTimer = null;
+        const planMap = new Map();
+
+        const sq = (lat, lon) => [[
+            [lon - dlon, lat - dlat], [lon + dlon, lat - dlat],
+            [lon + dlon, lat + dlat], [lon - dlon, lat + dlat], [lon - dlon, lat - dlat]
+        ]];
+
+        const map = new maplibregl.Map({
+            container: "map",
+            center: [76.78, 30.73],
+            zoom: 12,
+            minZoom: 11,
+            maxZoom: 17,
+            maxBounds: [[76.64, 30.62], [76.92, 30.84]],
+            style: {
+                version: 8,
+                sources: {
+                    osm: {
+                        type: "raster",
+                        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+                        tileSize: 256,
+                        attribution: "&copy; OpenStreetMap contributors"
+                    },
+                    sat: {
+                        type: "raster",
+                        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+                        tileSize: 256,
+                        attribution: "Esri, Earthstar Geographics"
+                    }
+                },
+                layers: [
+                    { id: "base-osm", type: "raster", source: "osm" },
+                    { id: "base-sat", type: "raster", source: "sat", layout: { visibility: "none" } }
+                ]
+            }
+        });
+        map.addControl(new maplibregl.NavigationControl(), "top-left");
+
+        const $ = (id) => document.getElementById(id);
+
+        function applyMapTheme() {
+            if (map.getLayer("mask")) map.setPaintProperty("mask", "fill-color", dark ? "#0f172a" : "#f1f5f9");
+            if (map.getLayer("mask-line")) map.setPaintProperty("mask-line", "line-color", dark ? "#475569" : "#64748b");
+            if (map.getLayer("sel")) map.setPaintProperty("sel", "line-color", dark ? "#ffffff" : "#0f172a");
+        }
+
+        $("t-theme").onclick = () => {
+            dark = !dark;
+            document.body.classList.toggle("dark", dark);
+            $("t-theme").textContent = dark ? "Light" : "Dark";
+            applyMapTheme();
+        };
+
+        async function loadCell(id, fly = false) {
+            sel = id;
+            const r = await fetch(`/cell/${id}`);
+            const d = await r.json();
+            $("c-title").textContent = `Block #${d.cell_id} (${d.lat}, ${d.lon})`;
+            $("k-pred").textContent = `${d.pred_lst}°C`;
+            $("k-act").textContent = `${d.actual_lst}°C`;
+            $("k-pop").textContent = d.population.toFixed(1);
+            $("k-risk").textContent = d.risk_score.toFixed(3);
+
+            const mx = Math.max(...d.drivers.map(x => Math.abs(x.shap_c)), 0.5);
+            $("shap-box").innerHTML = d.drivers.map(x => {
+                const w = Math.min(100, (Math.abs(x.shap_c) / mx) * 100).toFixed(0);
+                const col = x.shap_c >= 0 ? "var(--hot)" : "var(--cool)";
+                const sgn = x.shap_c >= 0 ? "+" : "";
+                return `<div class="shap-row">
+          <span title="val=${x.value}">${x.feature}</span>
+          <div class="bar-bg"><div class="bar-fg" style="width:${w}%;background:${col}"></div></div>
+          <span style="text-align:right;color:${col};font-weight:600">${sgn}${x.shap_c.toFixed(2)}°</span>
+        </div>`;
+            }).join("");
+
+            map.getSource("sel").setData({
+                type: "FeatureCollection",
+                features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: sq(d.lat, d.lon) }, properties: {} }]
+            });
+            if (fly) map.flyTo({ center: [d.lon, d.lat], zoom: 15, speed: 1.4 });
+            runSim();
+        }
+
+        async function runSim() {
+            if (sel === null) return;
+            const body = {
+                cell_id: sel,
+                d_ndvi: parseFloat($("s-ndvi").value),
+                d_ndbi: parseFloat($("s-ndbi").value),
+                d_albedo: parseFloat($("s-alb").value),
+                zone
+            };
+            const r = await fetch("/simulate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+            const d = await r.json();
+            $("sim-out").textContent = `${d.base_lst}°C → ${d.new_lst}°C`;
+            $("sim-del").textContent = `${d.delta_c > 0 ? "+" : ""}${d.delta_c.toFixed(2)}°C`;
+            $("sim-del").style.color = d.delta_c <= 0 ? "var(--green)" : "var(--hot)";
+        }
+
+        async function runOpt(bud) {
+            const r = await fetch("/optimize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ budget_lakh: bud }) });
+            const d = await r.json();
+            $("o-spent").textContent = `₹${d.spent_lakh} L`;
+            $("o-cells").textContent = `${d.cells_treated} / 200`;
+            $("o-pop").textContent = d.population_cooled.toLocaleString();
+            $("o-drop").textContent = `-${d.mean_joint_drop_c.toFixed(2)}°C`;
+
+            $("o-chips").innerHTML = Object.entries(d.counts).map(([k, v]) =>
+                `<span class="chip"><span class="dot" style="background:${scol[k] || "var(--text)"}"></span>${k}: ${v}</span>`
+            ).join("");
+
+            planMap.clear();
+            const feats = d.plan.map(p => {
+                planMap.set(p.cell_id, p);
+                return {
+                    type: "Feature",
+                    geometry: { type: "Polygon", coordinates: sq(p.lat, p.lon) },
+                    properties: { id: p.cell_id, strategy: p.strategy, drop: p.joint_drop_c, cost: p.cost_lakh, pop: p.population }
+                };
+            });
+            map.getSource("plan").setData({ type: "FeatureCollection", features: feats });
+
+            $("plan-list").innerHTML = d.plan.slice(0, 40).map(p => `
+        <div class="plan-item" data-id="${p.cell_id}">
+          <div>
+            <div><span class="dot" style="background:${scol[p.strategy] || "var(--text)"}"></span><strong>#${p.cell_id}</strong> · ${p.strategy}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">Pop ${p.population.toFixed(0)} · ₹${p.cost_lakh}L · ${p.base_lst}°→${p.new_lst}°</div>
+          </div>
+          <strong style="color:var(--green)">-${p.joint_drop_c.toFixed(2)}°C</strong>
+        </div>
+      `).join("");
+
+            document.querySelectorAll(".plan-item").forEach(el => {
+                el.onclick = () => {
+                    switchTab("insp");
+                    loadCell(parseInt(el.dataset.id, 10), true);
+                };
+            });
+            return d;
+        }
+
+        function switchTab(t) {
+            $("t-insp").classList.toggle("on", t === "insp");
+            $("t-opt").classList.toggle("on", t === "opt");
+            $("p-insp").classList.toggle("on", t === "insp");
+            $("p-opt").classList.toggle("on", t === "opt");
+        }
+
+        function setOverlay(m) {
+            mode = m;
+            $("m-lst").classList.toggle("on", m === "lst");
+            $("m-risk").classList.toggle("on", m === "risk");
+            $("m-off").classList.toggle("on", m === "off");
+            $("op-row").style.display = m === "off" ? "none" : "flex";
+            $("leg-heat").style.display = m === "off" ? "none" : "block";
+
+            if (m === "off") {
+                map.setPaintProperty("heat", "fill-opacity", 0.01);
+            } else {
+                map.setPaintProperty("heat", "fill-opacity", parseFloat($("s-op").value));
+                if (m === "lst") {
+                    map.setPaintProperty("heat", "fill-color", ["interpolate", ["linear"], ["get", "lst"], 32, "#2563eb", 37, "#22c55e", 41, "#facc15", 44.5, "#f97316", 48, "#dc2626"]);
+                    $("leg-title").textContent = "Summer Surface Temperature (°C)";
+                    $("leg-grad").style.background = "linear-gradient(90deg, #2563eb, #22c55e, #facc15, #f97316, #dc2626)";
+                    $("leg-ticks").innerHTML = "<span>32°C</span><span>40°C</span><span>48°C</span>";
+                } else {
+                    map.setPaintProperty("heat", "fill-color", ["interpolate", ["linear"], ["get", "risk"], 0.15, "#cbd5e1", 0.45, "#0ea5e9", 0.65, "#f59e0b", 0.85, "#dc2626"]);
+                    $("leg-title").textContent = "Population-Weighted Heat Risk";
+                    $("leg-grad").style.background = "linear-gradient(90deg, #cbd5e1, #0ea5e9, #f59e0b, #dc2626)";
+                    $("leg-ticks").innerHTML = "<span>Low</span><span>Medium</span><span>Critical</span>";
+                }
+            }
+        }
+
+        $("b-osm").onclick = () => {
+            $("b-osm").classList.add("on"); $("b-sat").classList.remove("on");
+            map.setLayoutProperty("base-osm", "visibility", "visible");
+            map.setLayoutProperty("base-sat", "visibility", "none");
+        };
+        $("b-sat").onclick = () => {
+            $("b-sat").classList.add("on"); $("b-osm").classList.remove("on");
+            map.setLayoutProperty("base-osm", "visibility", "none");
+            map.setLayoutProperty("base-sat", "visibility", "visible");
+        };
+
+        $("m-lst").onclick = () => setOverlay("lst");
+        $("m-risk").onclick = () => setOverlay("risk");
+        $("m-off").onclick = () => setOverlay("off");
+        $("s-op").oninput = (e) => {
+            const v = parseFloat(e.target.value);
+            $("v-op").textContent = `${Math.round(v * 100)}%`;
+            if (mode !== "off") map.setPaintProperty("heat", "fill-opacity", v);
+        };
+
+        $("t-insp").onclick = () => switchTab("insp");
+        $("t-opt").onclick = () => switchTab("opt");
+
+        $("f-pop").onchange = (e) => {
+            map.setFilter("heat", e.target.checked ? [">=", ["get", "pop"], 10] : null);
+        };
+
+        $("f-plan").onchange = (e) => {
+            const v = e.target.checked ? "visible" : "none";
+            map.setLayoutProperty("plan", "visibility", v);
+            map.setLayoutProperty("plan-line", "visibility", v);
+        };
+
+        $("z-100").onclick = () => { zone = "100m"; $("z-100").classList.add("on"); $("z-300").classList.remove("on"); runSim(); };
+        $("z-300").onclick = () => { zone = "300m"; $("z-300").classList.add("on"); $("z-100").classList.remove("on"); runSim(); };
+
+        [["s-ndvi", "v-ndvi", true], ["s-ndbi", "v-ndbi", false], ["s-alb", "v-alb", true]].forEach(([sid, vid, plus]) => {
+            $(sid).oninput = (e) => {
+                const v = parseFloat(e.target.value);
+                $(vid).textContent = `${plus && v >= 0 ? "+" : ""}${v.toFixed(2)}`;
+                clearTimeout(simTimer);
+                simTimer = setTimeout(runSim, 80);
+            };
+        });
+
+        $("s-bud").oninput = (e) => {
+            const v = parseFloat(e.target.value);
+            $("v-bud").textContent = `₹${v} Lakh (₹${(v / 100).toFixed(2)} Cr)`;
+            clearTimeout(optTimer);
+            optTimer = setTimeout(() => runOpt(v), 120);
+        };
+
+        map.on("load", async () => {
+            const g = await (await fetch("/grid")).json();
+            let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+            const feats = g.cells.map(c => {
+                if (c[1] < minLat) minLat = c[1];
+                if (c[1] > maxLat) maxLat = c[1];
+                if (c[2] < minLon) minLon = c[2];
+                if (c[2] > maxLon) maxLon = c[2];
+                return {
+                    type: "Feature",
+                    geometry: { type: "Polygon", coordinates: sq(c[1], c[2]) },
+                    properties: { id: c[0], lst: c[3], pop: c[4], risk: c[5] }
+                };
+            });
+
+            minLat -= dlat; maxLat += dlat; minLon -= dlon; maxLon += dlon;
+
+            map.addSource("heat", { type: "geojson", data: { type: "FeatureCollection", features: feats } });
+            map.addLayer({
+                id: "heat", type: "fill", source: "heat",
+                paint: {
+                    "fill-color": ["interpolate", ["linear"], ["get", "lst"], 32, "#2563eb", 37, "#22c55e", 41, "#facc15", 44.5, "#f97316", 48, "#dc2626"],
+                    "fill-opacity": 0.45,
+                    "fill-antialias": false
+                }
+            });
+
+            map.addSource("mask", {
+                type: "geojson",
+                data: {
+                    type: "Feature",
+                    geometry: {
+                        type: "Polygon",
+                        coordinates: [
+                            [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]],
+                            [[minLon, minLat], [minLon, maxLat], [maxLon, maxLat], [maxLon, minLat], [minLon, minLat]]
+                        ]
+                    }
+                }
+            });
+            map.addLayer({ id: "mask", type: "fill", source: "mask", paint: { "fill-color": dark ? "#0f172a" : "#f1f5f9", "fill-opacity": 0.92 } });
+            map.addLayer({ id: "mask-line", type: "line", source: "mask", paint: { "line-color": dark ? "#475569" : "#64748b", "line-width": 1.5 } });
+
+            map.addSource("plan", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+            map.addLayer({
+                id: "plan", type: "fill", source: "plan",
+                paint: {
+                    "fill-color": ["match", ["get", "strategy"], "urban_green", "#16a34a", "hybrid_light", "#0284c7", "hybrid_full", "#9333ea", "cool_roof", "#ca8a04", "#0f172a"],
+                    "fill-opacity": 0.80
+                }
+            });
+            map.addLayer({ id: "plan-line", type: "line", source: "plan", paint: { "line-color": "#0f172a", "line-width": 1.2 } });
+
+            map.addSource("sel", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+            map.addLayer({ id: "sel", type: "line", source: "sel", paint: { "line-color": dark ? "#ffffff" : "#0f172a", "line-width": 3 } });
+
+            map.fitBounds([[minLon, minLat], [maxLon, maxLat]], { padding: 18, duration: 0 });
+            map.setMaxBounds([[minLon - 0.015, minLat - 0.015], [maxLon + 0.015, maxLat + 0.015]]);
+            $("status").textContent = `Chandigarh · ${g.cells.length.toLocaleString()} blocks`;
+
+            map.on("mousemove", (e) => {
+                const hit = map.queryRenderedFeatures(e.point, { layers: ["plan", "heat"] });
+                const tip = $("tip");
+                if (!hit.length) { map.getCanvas().style.cursor = ""; tip.style.display = "none"; return; }
+                map.getCanvas().style.cursor = "pointer";
+                const p = hit[0].properties;
+                const opt = planMap.get(p.id);
+                tip.style.display = "block";
+                tip.style.left = `${e.point.x + 12}px`;
+                tip.style.top = `${e.point.y + 12}px`;
+                tip.innerHTML = opt
+                    ? `<strong>#${p.id}</strong> · ${opt.strategy}<br/>${opt.base_lst}°C → ${opt.new_lst}°C (<span style="color:var(--green)">-${opt.joint_drop_c}°C</span>)<br/>Pop: ${opt.population} · ₹${opt.cost_lakh}L`
+                    : `<strong>#${p.id}</strong><br/>LST: ${p.lst}°C · Pop: ${p.pop}<br/>Risk: ${p.risk}`;
+            });
+
+            map.on("click", (e) => {
+                const hit = map.queryRenderedFeatures(e.point, { layers: ["plan", "heat"] });
+                if (!hit.length) return;
+                loadCell(hit[0].properties.id, false);
+            });
+
+            const opt = await runOpt(500);
+            if (opt.plan.length) loadCell(opt.plan[0].cell_id, false);
+        });
+    </script>
+</body>
+
+</html>
